@@ -337,7 +337,7 @@ html.is-loading .intro,.intro.is-leaving{position:fixed;inset:0;z-index:9000;dis
 .intro-count{position:absolute;z-index:4;right:clamp(20px,4vw,56px);bottom:clamp(30px,5vh,56px);font:430 clamp(44px,6.5vw,104px)/1 Arial,sans-serif;letter-spacing:-.07em;color:var(--acid);text-shadow:0 0 30px #dfff0066}
 .intro-bar{position:absolute;z-index:4;left:0;right:0;bottom:0;height:3px;background:#ffffff14}
 .intro-bar i{display:block;height:100%;background:linear-gradient(90deg,#7457ff,#d245ff,#dfff00);transform:scaleX(0);transform-origin:left;box-shadow:0 0 18px #dfff00}
-.intro-skip{position:absolute;z-index:4;left:clamp(20px,4vw,56px);bottom:clamp(30px,5vh,56px);font:10px/1 monospace;letter-spacing:.14em;text-transform:uppercase;color:#ffffff59}
+.intro-skip{position:absolute;z-index:4;left:clamp(20px,4vw,56px);bottom:clamp(30px,5vh,56px);font:10px/1 monospace;letter-spacing:.14em;text-transform:uppercase;color:#ffffffa6}
 .intro.is-full .intro-count{animation:introPulse .26s ease}
 .intro.is-leaving .intro-name .ch{animation:introLetterOut .6s cubic-bezier(.7,0,.84,0) forwards;animation-delay:calc(var(--i)*.015s);translate:0 0;rotate:0deg}
 .intro.is-leaving .intro-portrait{animation:introLift 1s cubic-bezier(.76,0,.24,1) forwards}
