@@ -11,7 +11,16 @@ await cp(resolve(root, "public"), resolve(output, "public"), { recursive: true }
 
 // The Tailwind import only resolves inside the vinext/PostCSS build; in the static site it is a 404 request.
 const css = await readFile(resolve(root, "app/globals.css"), "utf8");
-await writeFile(resolve(output, "app/globals.css"), css.replace(/^@import "tailwindcss";\s*/, ""));
+const plainCss = css.replace(/^@import "tailwindcss";\s*/, "");
+// The stylesheet blocks first paint, so ship it minified. esbuild comes with vite; fall back to the plain file if it is missing.
+let shippedCss = plainCss;
+try {
+  const { transform } = await import("esbuild");
+  shippedCss = (await transform(plainCss, { loader: "css", minify: true })).code;
+} catch {
+  console.warn("esbuild not found; shipping globals.css unminified");
+}
+await writeFile(resolve(output, "app/globals.css"), shippedCss);
 
 // /public is cached for a week (vercel.json), so every page links shared assets with a content hash:
 // a changed file gets a new URL, an unchanged one stays cached.
