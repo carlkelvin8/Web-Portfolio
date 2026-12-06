@@ -11,7 +11,7 @@ const siteConfig = withoutIntro.match(/<script type="application\/json" id="site
 const portfolioMarkup = (siteConfig + body).replaceAll("/public/", "/");
 
 // Same behaviour as the static site; both scripts guard against running twice.
-const SHARED_SCRIPTS = ["/site.js", "/cursor.js"];
+const SHARED_SCRIPTS = ["/site.js", "/cursor.js", "/chat.js"];
 
 export default function PortfolioClient() {
   useEffect(() => {

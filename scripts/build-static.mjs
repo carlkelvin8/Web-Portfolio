@@ -15,7 +15,7 @@ await writeFile(resolve(output, "app/globals.css"), css.replace(/^@import "tailw
 
 // /public is cached for a week (vercel.json), so every page links shared assets with a content hash:
 // a changed file gets a new URL, an unchanged one stays cached.
-const ASSETS = ["/app/globals.css", "/public/site.js", "/public/cursor.js"];
+const ASSETS = ["/app/globals.css", "/public/site.js", "/public/cursor.js", "/public/chat.js"];
 const assetHash = Object.fromEntries(
   await Promise.all(
     ASSETS.map(async (path) => [path, createHash("sha256").update(await readFile(resolve(root, path.slice(1)))).digest("hex").slice(0, 10)]),
