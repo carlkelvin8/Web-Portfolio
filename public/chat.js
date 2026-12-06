@@ -105,6 +105,44 @@
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
   };
 
+
+  // Offline answers, used when the AI is unreachable, rate limited, or not configured yet.
+  // Facts mirror the FAQ and services on the page. First matching topic wins, so keep specific ones first.
+  const FALLBACKS = [
+    { re: /\b(pesos?|php|peso)\b|bayad|payment plan|how to pay|pay in/i, text: "Yes, local clients can pay in Philippine pesos. Prices are listed in USD because Carl also works with clients abroad; after scoping you get the quote in PHP." },
+    { re: /price|pricing|cost|how much|quote|budget|rate|magkano|presyo|\$/i, text: "Projects start at $1,900 for an admin dashboard, $4,900 for an MVP, and $7,900 for a mobile app with an API. These are starting points: after scoping you get a clear written quote, and the scope can be adjusted to fit your budget." },
+    { re: /how long|timeline|weeks?|duration|deadline|turnaround|gaano katagal|gano katagal|\bkailan\b/i, text: "Typical timelines: an MVP takes 6-8 weeks, a mobile app with an API 8-12 weeks, and an admin dashboard 2-4 weeks. You get a timeline for your own project as part of the scope." },
+    { re: /\bown(s|ed|er|ers|ership)?\b|source code|code ownership|lock.?in|handover|hand over/i, text: "You own the code 100%. At launch Carl hands over the source code, deployments, and accounts, so you're never locked in." },
+    { re: /support|maintenance|after launch|after the launch|bug fix|warranty/i, text: "Every project includes one month of free post-launch support for bug fixes and small adjustments. After that, you can agree on a next phase if you want to keep building." },
+    { re: /process|how (does|do) (it|you) work|steps|workflow|paano ito gumagana/i, text: "1) A free 15-minute call to get a rough scope, timeline, and budget range. 2) A written scope and a clear quote agreed before any work starts. 3) Building with regular demos so feedback comes early. 4) Launch and handover of the code, deployments, and accounts." },
+    { re: /idea|no design|designs?|specs?|not sure what|just starting/i, text: "An idea is enough. Scoping is part of the work: Carl turns your idea into features, screens, and a plan. You don't need designs or technical specs to start." },
+    { re: /tech|stack|framework|language|next\.?js|react|laravel|node|flutter|supabase|postgres|ai |llm|chatbot/i, text: "Carl mostly uses Next.js and React for web, React Native (and Flutter) for iOS and Android, and Laravel or Node.js with PostgreSQL or Supabase on the backend. He also builds AI features like matching and chatbots, and picks what fits your product rather than what's trendy." },
+    { re: /project|portfolio|work|built|case stud|sample|proyekto/i, text: "Recent work includes LeSgo Courier (Android app on Google Play), Ibaan GIS (a government land and property system), Clinforce AI (healthcare recruitment), FPL4FLIGHT (offline-first aviation paperwork), Pili AdheSeal, SmartVend, BangkokFinds, and Achievia Admin. See the Projects section of this page for details." },
+    { re: /abroad|outside|international|remote|timezone|time zone|norway|overseas/i, text: "Yes, Carl works remotely with clients outside the Philippines; his work is live in the Philippines and Norway. You agree on overlapping hours for calls and keep everything else async." },
+    { re: /who (is|are)|who.s|about|experience|background|carl|sino|where.*(based|from)|location/i, text: "Carl Kelvin Manahan is a freelance software engineer from San Jose del Monte, Bulacan, Philippines. He builds web apps, mobile apps, and admin dashboards end to end, and works directly with you from the first call to launch day. He's also a Software Engineer at Corestack Technologies." },
+    { re: /book|call|hire|contact|email|reach|available|availability|start|schedule|mag-?hire|kontak/i, contact: true, text: "The easiest way to start is a free 15-minute call: no commitment, no sales pitch. You leave with a rough scope, timeline, and budget range." },
+    { re: /^\s*(hi|hello|hey|yo|kumusta|musta|good (morning|afternoon|evening))\b/i, text: "Hi! Ask me about Carl's services, pricing, timelines, or projects." },
+  ];
+
+  const fallbackAnswer = (text) => FALLBACKS.find((item) => item.re.test(text)) || null;
+
+  const addFallback = (item) => {
+    const bubble = addMessage("assistant", item.text);
+    if (item.contact) {
+      const links = [];
+      if (bookingUrl) links.push(["Book a free call", bookingUrl, true]);
+      if (email) links.push([email, `mailto:${email}`, false]);
+      links.forEach(([label, href, external], index) => {
+        bubble.append(document.createTextNode(index ? " · " : "\n"));
+        const link = el("a", "", { href });
+        if (external) link.setAttribute("target", "_blank"), link.setAttribute("rel", "noreferrer");
+        link.textContent = label;
+        bubble.append(link);
+      });
+    }
+    history.push({ role: "assistant", text: item.text });
+  };
+
   const errorText = (status) => {
     if (status === 429) return "You've sent a lot of messages. Please wait a few minutes.";
     return "I couldn't answer just now.";
@@ -137,16 +175,24 @@
       const data = await response.json().catch(() => null);
       typing.remove();
       if (!response.ok || typeof data?.reply !== "string") {
-        history.pop();
-        addError(errorText(response.status));
+        const item = fallbackAnswer(text);
+        if (item) addFallback(item);
+        else {
+          history.pop();
+          addError(errorText(response.status));
+        }
       } else {
         history.push({ role: "assistant", text: data.reply });
         addMessage("assistant", data.reply);
       }
     } catch {
       typing.remove();
-      history.pop();
-      addError("I couldn't reach the server.");
+      const item = fallbackAnswer(text);
+      if (item) addFallback(item);
+      else {
+        history.pop();
+        addError("I couldn't reach the server.");
+      }
     } finally {
       clearTimeout(timer);
       controller = null;
