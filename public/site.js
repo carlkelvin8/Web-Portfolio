@@ -35,10 +35,19 @@
     });
   };
 
-  // Always advertises next month, based on the visitor's own clock.
+  // Advertises the month set as "availabilityMonth" (YYYY-MM) in site-config. If it is unset, malformed, or already
+  // past, it falls back to next month on the visitor's own clock, so the label never goes stale.
   const showAvailability = () => {
-    const next = new Date();
-    next.setMonth(next.getMonth() + 1, 1);
+    let configured = null;
+    try {
+      const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(JSON.parse($("#site-config")?.textContent || "{}").availabilityMonth || "");
+      if (match) configured = new Date(Number(match[1]), Number(match[2]) - 1, 1);
+    } catch {
+      // Unreadable config: use the automatic month.
+    }
+    const now = new Date();
+    const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const next = configured && configured >= thisMonth ? configured : new Date(now.getFullYear(), now.getMonth() + 1, 1);
     const month = next.toLocaleString("en-US", { month: "long" });
     $$(".availability-text").forEach((el) => {
       el.textContent = `Booking projects for ${month}`;
