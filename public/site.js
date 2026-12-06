@@ -170,7 +170,18 @@
     });
   };
 
+  // Vercel Analytics custom events for the main calls to action. Only the event name is sent.
+  const setupTracking = () => {
+    const names = { booking: "book_call", email: "email_click" };
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest?.("a[data-site-href]");
+      const name = link && names[link.dataset.siteHref];
+      if (name && typeof window.va === "function") window.va("event", { name });
+    });
+  };
+
   applySiteConfig();
+  setupTracking();
   showAvailability();
   setupMenu();
   setupMobileCta();

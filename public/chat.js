@@ -152,6 +152,7 @@
     const text = raw.trim();
     if (!text || pending) return;
     chips.hidden = true;
+    track("chat_message");
     addMessage("user", text);
     history.push({ role: "user", text });
     input.value = "";
@@ -201,7 +202,13 @@
     }
   };
 
+  // Vercel Analytics custom event; sends the event name only, never message text.
+  const track = (name) => {
+    if (typeof window.va === "function") window.va("event", { name });
+  };
+
   const setOpen = (open) => {
+    if (open) track("chat_open");
     panel.hidden = !open;
     launcher.setAttribute("aria-expanded", String(open));
     document.documentElement.classList.toggle("chat-open", open);
