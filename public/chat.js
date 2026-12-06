@@ -57,7 +57,43 @@
   const note = el("p", "chat-note");
   note.textContent = "AI can make mistakes. For a real quote, book a free call.";
 
-  panel.append(header, log, chips, form, note);
+  const leadOpen = el("button", "chat-lead-open", { type: "button" });
+  leadOpen.textContent = "✉ Send Carl your project details";
+
+  // Lead form: emails the enquiry to Carl through /api/lead (no AI involved, so it works even when Gemini is down).
+  const lead = el("form", "chat-lead", { hidden: "", "aria-label": "Send your project details" });
+  const leadTitle = el("h2", "chat-lead-title");
+  leadTitle.textContent = "Tell Carl about your project";
+  const field = (labelText, control) => {
+    const wrap = el("label", "chat-field");
+    const caption = el("span");
+    caption.textContent = labelText;
+    wrap.append(caption, control);
+    return wrap;
+  };
+  const leadEmail = el("input", "chat-lead-input", { type: "email", name: "email", required: "", maxlength: "254", autocomplete: "email", placeholder: "you@company.com" });
+  const leadProject = el("textarea", "chat-lead-input", { name: "project", required: "", minlength: "10", maxlength: "1500", rows: "4", placeholder: "What are you building, and what should it do?" });
+  const leadBudget = el("select", "chat-lead-input", { name: "budget", required: "" });
+  ["Under $2,000", "$2,000 - $5,000", "$5,000 - $10,000", "$10,000+", "Not sure yet"].forEach((label) => {
+    const option = el("option", "", { value: label });
+    option.textContent = label;
+    leadBudget.append(option);
+  });
+  leadBudget.value = "Not sure yet";
+  // Honeypot: hidden from people, tempting to bots.
+  const leadTrap = el("input", "chat-trap", { type: "text", name: "website", tabindex: "-1", autocomplete: "off", "aria-hidden": "true" });
+  const leadConsent = el("p", "chat-lead-consent");
+  leadConsent.textContent = "Your details are emailed to Carl only so he can reply. Nothing is stored on this site.";
+  const leadStatus = el("p", "chat-lead-status", { role: "status" });
+  const leadBack = el("button", "chat-lead-back", { type: "button" });
+  leadBack.textContent = "Back to chat";
+  const leadSubmit = el("button", "chat-send", { type: "submit" });
+  leadSubmit.textContent = "Send";
+  const leadActions = el("div", "chat-lead-actions");
+  leadActions.append(leadBack, leadSubmit);
+  lead.append(leadTitle, field("Your email", leadEmail), field("Your project", leadProject), field("Budget range (USD)", leadBudget), leadTrap, leadConsent, leadStatus, leadActions);
+
+  panel.append(header, log, chips, leadOpen, form, lead, note);
   document.body.append(launcher, panel);
 
   const history = []; // { role: "user" | "assistant", text }
@@ -226,6 +262,75 @@
     chip.addEventListener("click", () => ask(question));
     chips.append(chip);
   });
+
+  const showLead = (open) => {
+    lead.hidden = !open;
+    [log, form, leadOpen].forEach((node) => (node.hidden = open));
+    chips.hidden = open || history.length > 0;
+    leadStatus.textContent = "";
+    leadStatus.classList.remove("is-error");
+    if (open) {
+      track("lead_open");
+      leadEmail.focus();
+    } else {
+      input.focus();
+    }
+  };
+
+  const setLeadStatus = (text, isError = false) => {
+    leadStatus.textContent = text;
+    leadStatus.classList.toggle("is-error", isError);
+  };
+
+  // Last resort when /api/lead is unavailable: the same details in the visitor's own email app.
+  const showMailtoFallback = (payload) => {
+    setLeadStatus("I couldn't send it automatically. ", true);
+    if (!email) return;
+    const body = `Email: ${payload.email}\nBudget: ${payload.budget}\n\nProject:\n${payload.project}`;
+    const link = el("a", "", { href: `mailto:${email}?subject=${encodeURIComponent("Project enquiry")}&body=${encodeURIComponent(body)}` });
+    link.textContent = "Send it from your email app instead";
+    leadStatus.append(link);
+  };
+
+  const submitLead = async (event) => {
+    event.preventDefault();
+    if (leadSubmit.disabled) return;
+    const payload = { email: leadEmail.value.trim(), project: leadProject.value.trim(), budget: leadBudget.value, website: leadTrap.value };
+    leadSubmit.disabled = true;
+    setLeadStatus("Sending…");
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: abort.signal,
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok) {
+        track("lead_submit");
+        leadEmail.value = leadProject.value = "";
+        showLead(false);
+        addMessage("assistant", "Thanks! I've sent your details to Carl. He usually replies within 24 hours.");
+      } else if (response.status === 422) {
+        setLeadStatus(data?.error?.message || "Please check your details.", true);
+      } else if (response.status === 429) {
+        setLeadStatus("Too many attempts. Please try again later.", true);
+      } else {
+        showMailtoFallback(payload);
+      }
+    } catch {
+      showMailtoFallback(payload);
+    } finally {
+      clearTimeout(timer);
+      leadSubmit.disabled = false;
+    }
+  };
+
+  leadOpen.addEventListener("click", () => showLead(true));
+  leadBack.addEventListener("click", () => showLead(false));
+  lead.addEventListener("submit", submitLead);
 
   launcher.addEventListener("click", () => setOpen(panel.hidden));
   close.addEventListener("click", () => setOpen(false));
